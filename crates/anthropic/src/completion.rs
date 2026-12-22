@@ -1680,6 +1680,7 @@ mod tests {
             ("claude-mythos-5-1", true, false),
             ("claude-fable-5", true, false),
             ("claude-mythos-5", true, false),
+            ("claude-opus-5-6", true, false),
             ("claude-opus-5-5", true, false),
             ("claude-opus-5", true, false),
             ("claude-opus-4-8", true, false),
@@ -1782,6 +1783,7 @@ mod tests {
         for (model, expects_block_binding) in [
             ("claude-fable-5-2", true),
             ("claude-mythos-5-2", true),
+            ("claude-opus-5-6", true),
             ("claude-opus-5-5", true),
             ("claude-fable-5-1", true),
             ("claude-fable-5", false),
@@ -1845,6 +1847,7 @@ mod tests {
             ("claude-haiku-5-5", true),
             ("claude-fable-5-2", false),
             ("claude-mythos-5-2", false),
+            ("claude-opus-5-6", false),
             ("claude-opus-5-5", false),
             ("claude-opus-4-8", false),
             ("claude-fable-5", false),

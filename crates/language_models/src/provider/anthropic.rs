@@ -206,6 +206,7 @@ impl AnthropicLanguageModelProvider {
             anthropic::Model::fable_5_2(),
             anthropic::Model::opus_5(),
             anthropic::Model::opus_5_5(),
+            anthropic::Model::opus_5_6(),
         ] {
             models.insert(model.id.to_string(), model);
         }

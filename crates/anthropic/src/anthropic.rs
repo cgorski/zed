@@ -109,6 +109,7 @@ pub fn supports_forced_tool_use(model_id: &str) -> bool {
         model_id,
         "claude-fable-5-2"
             | "claude-mythos-5-2"
+            | "claude-opus-5-6"
             | "claude-opus-5-5"
             | "claude-fable-5-1"
             | "claude-mythos-5-1"
@@ -497,6 +498,49 @@ impl Model {
             tool_override: None,
             extra_beta_headers: vec![
                 FAST_MODE_BETA_HEADER.to_string(),
+                COMPACTION_BETA_HEADER.to_string(),
+                THINKING_BINDING_CONTROLS_BETA_HEADER.to_string(),
+                PER_MESSAGE_EFFORT_BETA_HEADER.to_string(),
+            ],
+        }
+    }
+
+    /// The built-in Claude Opus 5.6 entry, seeded for the same reason as
+    /// [`Model::fable_5`]. Mirrors what [`Model::from_listed`] derives for
+    /// `claude-opus-5-6`: 1M context, 128k output, adaptive thinking (always
+    /// on, cannot be disabled), vision, compaction, and effort levels up to
+    /// `max`. It binds thinking blocks to the conversation prefix like Claude
+    /// Opus 5.5 (see [`binds_thinking_blocks_to_prefix`]).
+    ///
+    /// Unlike Claude Opus 5.5, fast mode is left off (`supports_speed: false`,
+    /// matching [`supports_fast_mode`]): on the Claude API it is not available
+    /// for this model, and `speed: "fast"` returns an error.
+    ///
+    /// <https://platform.claude.com/docs/en/models/opus-5-6/overview>
+    /// <https://platform.claude.com/docs/en/models/opus-5-6/migration-guide>
+    pub fn opus_5_6() -> Self {
+        Self {
+            id: "claude-opus-5-6".to_string(),
+            display_name: "Claude Opus 5.6".to_string(),
+            max_input_tokens: 1_000_000,
+            max_output_tokens: 128_000,
+            default_temperature: 1.0,
+            mode: AnthropicModelMode::AdaptiveThinking,
+            thinking_types: None,
+            supports_thinking: true,
+            supports_adaptive_thinking: true,
+            supports_images: true,
+            supports_speed: false,
+            supports_compaction: true,
+            supported_effort_levels: vec![
+                Effort::Low,
+                Effort::Medium,
+                Effort::High,
+                Effort::XHigh,
+                Effort::Max,
+            ],
+            tool_override: None,
+            extra_beta_headers: vec![
                 COMPACTION_BETA_HEADER.to_string(),
                 THINKING_BINDING_CONTROLS_BETA_HEADER.to_string(),
                 PER_MESSAGE_EFFORT_BETA_HEADER.to_string(),
@@ -2330,12 +2374,43 @@ mod tests {
     }
 
     #[test]
+    fn opus_5_6_gates_match_its_migration_guide() {
+        // <https://platform.claude.com/docs/en/models/opus-5-6/migration-guide>
+        assert!(binds_thinking_blocks_to_prefix("claude-opus-5-6"));
+        assert!(!supports_forced_tool_use("claude-opus-5-6"));
+        assert!(requires_adaptive_thinking("claude-opus-5-6"));
+        assert!(rejects_custom_temperature("claude-opus-5-6"));
+        assert!(supports_per_message_effort("claude-opus-5-6"));
+        assert!(supports_mid_conversation_system_messages("claude-opus-5-6"));
+
+        // Both `disabled` and `between_tools` are a 400, so there is no
+        // explicit opt-out: omitting `thinking` is the only valid shape.
+        assert!(thinking_opt_out_fallback("claude-opus-5-6").is_none());
+
+        // Fast mode did not carry over from Opus 5.5 on the Claude API.
+        // <https://platform.claude.com/docs/en/build-with-claude/fast-mode#availability>
+        assert!(!supports_fast_mode("claude-opus-5-6"));
+
+        let model = Model::from_listed(listed_entry("claude-opus-5-6", compaction_capabilities()));
+        assert!(!model.supports_speed);
+        assert!(model.supports_compaction);
+        let beta_headers = model
+            .beta_headers()
+            .expect("model should have beta headers");
+        assert!(!beta_headers.contains(FAST_MODE_BETA_HEADER));
+        assert!(beta_headers.contains(COMPACTION_BETA_HEADER));
+        assert!(beta_headers.contains(THINKING_BINDING_CONTROLS_BETA_HEADER));
+        assert!(beta_headers.contains(PER_MESSAGE_EFFORT_BETA_HEADER));
+    }
+
+    #[test]
     fn builtin_models_mirror_from_listed() {
         for builtin in [
             Model::fable_5(),
             Model::fable_5_2(),
             Model::opus_5(),
             Model::opus_5_5(),
+            Model::opus_5_6(),
         ] {
             let listed = Model::from_listed(listed_entry(&builtin.id, compaction_capabilities()));
             assert_eq!(
